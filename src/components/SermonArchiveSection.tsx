@@ -15,6 +15,7 @@ export interface SermonArchiveSectionProps {
   bookmarks: readonly RecentFridaySermonItem[];
   onSelectSermon: (dateISO: string) => void;
   onToggleBookmark: (item: RecentFridaySermonItem) => void;
+  embedded?: boolean;
 }
 
 const MIN_ARCHIVE_YEAR = 2003;
@@ -33,6 +34,7 @@ export function SermonArchiveSection({
   bookmarks,
   onSelectSermon,
   onToggleBookmark,
+  embedded = false,
 }: SermonArchiveSectionProps) {
   const sermonAudio = useSermonAudio();
   const [selectedYear, setSelectedYear] = useState<number>(() => new Date().getUTCFullYear());
@@ -96,34 +98,8 @@ export function SermonArchiveSection({
 
   const quickYears = availableYears.slice(0, 6);
 
-  return (
-    <section
-      id="archive"
-      className="fs-section"
-      aria-labelledby="fs-archive-heading"
-    >
-      <div className="fs-section-head">
-        <div className="fs-section-head-copy">
-          <span className="fs-kicker">Full Al Islam Archive · 2003–Present</span>
-          <h2 id="fs-archive-heading" className="fs-section-title">
-            Browse Past Sermons
-          </h2>
-          <p className="fs-section-sub">
-            Search any Friday Sermon by topic or year, or revisit the ones saved for the active profile.
-          </p>
-        </div>
-        <a
-          href="https://www.alislam.org/friday-sermon/archives/"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="fs-text-link"
-        >
-          <span>Full Al Islam Index</span>
-          <AppIcon name="external-link" size={14} />
-        </a>
-      </div>
-
-      <div className="fs-archive-card">
+  const card = (
+      <div className={`fs-archive-card${embedded ? ' fs-archive-card--embedded' : ''}`}>
         <div className="fs-archive-toolbar">
           <div className="fs-segmented" role="tablist" aria-label="Archive view">
             <button
@@ -277,7 +253,54 @@ export function SermonArchiveSection({
             )}
           </>
         )}
+
+        {embedded && (
+          <div className="fs-fs4kids-footer">
+            <a
+              href="https://www.alislam.org/friday-sermon/archives/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="fs-text-link"
+            >
+              <span>Full Al Islam Index</span>
+              <AppIcon name="external-link" size={14} />
+            </a>
+          </div>
+        )}
       </div>
+  );
+
+  if (embedded) {
+    return card;
+  }
+
+  return (
+    <section
+      id="archive"
+      className="fs-section"
+      aria-labelledby="fs-archive-heading"
+    >
+      <div className="fs-section-head">
+        <div className="fs-section-head-copy">
+          <span className="fs-kicker">Full Al Islam Archive · 2003–Present</span>
+          <h2 id="fs-archive-heading" className="fs-section-title">
+            Browse Past Sermons
+          </h2>
+          <p className="fs-section-sub">
+            Search any Friday Sermon by topic or year, or revisit the ones saved for the active profile.
+          </p>
+        </div>
+        <a
+          href="https://www.alislam.org/friday-sermon/archives/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="fs-text-link"
+        >
+          <span>Full Al Islam Index</span>
+          <AppIcon name="external-link" size={14} />
+        </a>
+      </div>
+      {card}
     </section>
   );
 }

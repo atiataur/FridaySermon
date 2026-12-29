@@ -30,6 +30,8 @@ export const APP_ICON_NAMES = [
   'edit',
   'trash',
   'upload',
+  'quiz',
+  'info',
 ] as const;
 
 export type AppIconName = (typeof APP_ICON_NAMES)[number];
@@ -250,6 +252,22 @@ function renderGlyph(name: AppIconName): React.ReactElement {
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
           <polyline points="17 8 12 3 7 8" />
           <line x1="12" y1="3" x2="12" y2="15" />
+        </>
+      );
+    case 'quiz':
+      return (
+        <>
+          <circle cx="12" cy="12" r="9" />
+          <path d="M9.4 9.5a2.6 2.6 0 0 1 5.1.8c0 1.7-2.5 2.1-2.5 3.7" />
+          <circle cx="12" cy="17.2" r="0.6" fill="currentColor" stroke="none" />
+        </>
+      );
+    case 'info':
+      return (
+        <>
+          <circle cx="12" cy="12" r="9" />
+          <line x1="12" y1="11" x2="12" y2="16.5" />
+          <circle cx="12" cy="7.8" r="0.7" fill="currentColor" stroke="none" />
         </>
       );
   }

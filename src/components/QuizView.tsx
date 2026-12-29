@@ -2,30 +2,27 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   buildLiveSermonQuizSet,
   type FridaySermonQuizSet,
-  type KidsSermonEpisode,
   type LiveFridaySermonData,
 } from '../services/fridaySermonService';
 import { LANDMARK_SERMON_QUIZZES } from '../data/landmarkQuizzes';
 import { useProfiles } from '../context/ProfileContext';
 import { AppIcon, ChevronIcon, HonorificText } from './ui';
 
-export interface KidsFamilySectionProps {
+export interface QuizViewProps {
   activeSermon: LiveFridaySermonData | null;
   latestSermon: LiveFridaySermonData | null;
-  kidsEpisodes: readonly KidsSermonEpisode[];
-  kidsBrandUrl: string;
-  kidsLoading: boolean;
+  atfalQuizUrl: string;
+  nasiratQuizUrl: string;
 }
 
 const LETTERS = ['A', 'B', 'C', 'D'];
 
-export function KidsFamilySection({
+export function QuizView({
   activeSermon,
   latestSermon,
-  kidsEpisodes,
-  kidsBrandUrl,
-  kidsLoading,
-}: KidsFamilySectionProps) {
+  atfalQuizUrl,
+  nasiratQuizUrl,
+}: QuizViewProps) {
   const { activeProfile, recordQuizCompletion } = useProfiles();
   const quizSets = useMemo<readonly FridaySermonQuizSet[]>(() => {
     const list: FridaySermonQuizSet[] = [];
@@ -43,8 +40,7 @@ export function KidsFamilySection({
   const [hadWrongAttempt, setHadWrongAttempt] = useState<boolean>(false);
   const [firstTryCorrect, setFirstTryCorrect] = useState<number>(0);
   const [quizFinished, setQuizFinished] = useState<boolean>(false);
-  const [fs4kidsOpen, setFs4kidsOpen] = useState<boolean>(false);
-  const [brokenThumbs, setBrokenThumbs] = useState<Record<string, boolean>>({});
+  const [talkOpen, setTalkOpen] = useState<boolean>(false);
 
   // Default to the live weekly quiz once it loads
   useEffect(() => {
@@ -59,7 +55,7 @@ export function KidsFamilySection({
     }
   }, [latestSermon]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Reset transient quiz attempt state when switching family profiles
+  // Reset transient quiz attempt state when switching profiles
   useEffect(() => {
     setQuestionIndex(0);
     setSelectedOption(null);
@@ -110,53 +106,11 @@ export function KidsFamilySection({
     }
   };
 
-  // Match FS4KIDS episode to the currently viewed sermon week if available
-  const targetDate = activeSermon?.sermonDate ?? latestSermon?.sermonDate ?? null;
-  const orderedEpisodes = useMemo(() => {
-    if (!targetDate) return kidsEpisodes.slice(0, 6);
-    const matched = kidsEpisodes.filter((ep) => ep.sermonDate === targetDate);
-    const rest = kidsEpisodes.filter((ep) => ep.sermonDate !== targetDate);
-    return [...matched, ...rest].slice(0, 6);
-  }, [kidsEpisodes, targetDate]);
-  const hasMatchedWeekEpisode = Boolean(
-    targetDate && orderedEpisodes.some((ep) => ep.sermonDate === targetDate)
-  );
-
   const talkPrompt = activeSermon?.talkTogetherPrompt ?? latestSermon?.talkTogetherPrompt;
 
   return (
-    <section
-      id="kids-family"
-      className="fs-section"
-      aria-labelledby="fs-kids-heading"
-    >
-      <div className="fs-section-head">
-        <div className="fs-section-head-copy">
-          <span className="fs-kicker fs-kicker--sage">Kids &amp; Family</span>
-          <h2 id="fs-kids-heading" className="fs-section-title">
-            Learn &amp; Reflect Together
-          </h2>
-          <p className="fs-section-sub">
-            A calm weekly quiz, a table discussion prompt, and MTA’s Friday Sermon 4 Kids — made for children, teens, and parents alike.
-          </p>
-        </div>
-      </div>
-
-      {talkPrompt && (
-        <div className="fs-talk-card" role="note">
-          <span className="fs-talk-icon" aria-hidden="true">
-            <AppIcon name="users" size={18} />
-          </span>
-          <blockquote className="fs-talk-quote">
-            <span className="fs-talk-label">Talk together</span>
-            <p className="fs-talk-text">
-              <HonorificText text={talkPrompt} />
-            </p>
-          </blockquote>
-        </div>
-      )}
-
-      {/* Interactive Weekly & Landmark Quiz */}
+    <div className="fs-stage">
+      {/* Interactive Quiz front and center */}
       <div className="fs-quiz-card" aria-label="Interactive Friday Sermon quiz">
         <div className="fs-quiz-switcher" role="tablist" aria-label="Choose a quiz">
           {quizSets.map((q) => {
@@ -189,7 +143,7 @@ export function KidsFamilySection({
         {quizFinished ? (
           <div className="fs-quiz-summary">
             <span className="fs-kicker fs-kicker--sage">{activeQuizSet.sermonDates}</span>
-            <h3 className="fs-quiz-prompt">MashaAllah — Quiz Complete</h3>
+            <h1 className="fs-quiz-prompt">MashaAllah — Quiz Complete</h1>
             <p className="fs-quiz-summary-copy">
               Answered {firstTryCorrect} of {totalQuestions} on the first try
               {activeQuizHistory && activeQuizHistory.attempts > 1
@@ -225,9 +179,9 @@ export function KidsFamilySection({
               </span>
             </div>
 
-            <h3 className="fs-quiz-prompt">
+            <h1 className="fs-quiz-prompt">
               <HonorificText text={currentQuestion.prompt} />
-            </h3>
+            </h1>
 
             <div className="fs-quiz-options" role="group" aria-label="Answer choices">
               {currentQuestion.options.map((opt, idx) => {
@@ -285,132 +239,67 @@ export function KidsFamilySection({
         )}
       </div>
 
-      {/* Collapsible MTA Friday Sermon 4 Kids Episodes (collapsed by default) */}
-      <div className="fs-fs4kids-wrap">
-        <button
-          type="button"
-          className={`fs-fs4kids-toggle${fs4kidsOpen ? ' fs-fs4kids-toggle--open' : ''}`}
-          aria-expanded={fs4kidsOpen}
-          aria-controls="fs-fs4kids-panel"
-          onClick={() => setFs4kidsOpen((prev) => !prev)}
-        >
-          <span className="fs-fs4kids-toggle-left">
-            <span className="fs-fs4kids-toggle-icon" aria-hidden="true">
-              <AppIcon name="video" size={18} />
-            </span>
-            <span className="fs-fs4kids-toggle-copy">
-              <span className="fs-fs4kids-toggle-title">MTA Friday Sermon 4 Kids</span>
-              <span className="fs-fs4kids-toggle-sub">
-                {hasMatchedWeekEpisode
-                  ? 'This week’s episode ready to watch'
-                  : 'Weekly video episodes for younger listeners'}
+      {/* Collapsed-by-default Table Discussion Prompt */}
+      {talkPrompt && (
+        <div className="fs-disclosure-card">
+          <button
+            type="button"
+            className={`fs-fs4kids-toggle${talkOpen ? ' fs-fs4kids-toggle--open' : ''}`}
+            aria-expanded={talkOpen}
+            aria-controls="fs-talk-panel"
+            onClick={() => setTalkOpen((prev) => !prev)}
+          >
+            <span className="fs-fs4kids-toggle-left">
+              <span className="fs-fs4kids-toggle-icon fs-toggle-icon--sage" aria-hidden="true">
+                <AppIcon name="users" size={18} />
+              </span>
+              <span className="fs-fs4kids-toggle-copy">
+                <span className="fs-fs4kids-toggle-title">Talk Together</span>
+                <span className="fs-fs4kids-toggle-sub">
+                  Family discussion question for this week
+                </span>
               </span>
             </span>
-          </span>
-          <span className="fs-fs4kids-toggle-right">
-            <span className={`fs-mini-badge${hasMatchedWeekEpisode ? ' fs-mini-badge--sage' : ''}`}>
-              <span className="fs-pill-text">
-                {kidsLoading
-                  ? 'Loading…'
-                  : orderedEpisodes.length > 0
-                    ? `${orderedEpisodes.length} episode${orderedEpisodes.length === 1 ? '' : 's'}`
-                    : 'Watch on MTA'}
-              </span>
+            <span className="fs-fs4kids-toggle-right">
+              <ChevronIcon direction={talkOpen ? 'up' : 'down'} size={16} />
             </span>
-            <ChevronIcon direction={fs4kidsOpen ? 'up' : 'down'} size={16} />
-          </span>
-        </button>
+          </button>
 
-        {fs4kidsOpen && (
-          <div id="fs-fs4kids-panel" className="fs-fs4kids-panel">
-            {kidsLoading ? (
-              <div className="fs-archive-status" role="status">
-                <AppIcon name="spinner" size={16} className="sap-spin" />
-                <span>Loading latest episodes from MTA…</span>
-              </div>
-            ) : orderedEpisodes.length === 0 ? (
-              <div className="fs-kids-fallback">
-                <p>Watch kid-friendly weekly Friday Sermon summaries directly on MTA International.</p>
-                <a
-                  href={kidsBrandUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn btn-secondary"
-                >
-                  <span>Open Friday Sermon 4 Kids</span>
-                  <AppIcon name="external-link" size={14} />
-                </a>
-              </div>
-            ) : (
-              <div className="fs-kids-grid">
-                {orderedEpisodes.map((ep) => {
-                  const isMatchedWeek = Boolean(targetDate && ep.sermonDate === targetDate);
-                  const thumbFailed = Boolean(brokenThumbs[ep.pid]);
-                  return (
-                    <a
-                      key={ep.pid}
-                      href={ep.watchUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={`fs-kids-card${isMatchedWeek ? ' fs-kids-card--matched' : ''}`}
-                    >
-                      <div className="fs-kids-thumb-wrap">
-                        {ep.thumbnailUrl && !thumbFailed ? (
-                          <img
-                            src={ep.thumbnailUrl}
-                            alt=""
-                            className="fs-kids-thumb"
-                            loading="lazy"
-                            decoding="async"
-                            onError={() =>
-                              setBrokenThumbs((prev) => ({ ...prev, [ep.pid]: true }))
-                            }
-                          />
-                        ) : (
-                          <div className="fs-kids-thumb-fallback" aria-hidden="true">
-                            <AppIcon name="video" size={26} />
-                          </div>
-                        )}
-                        <span className={`fs-kids-badge${isMatchedWeek ? ' fs-kids-badge--matched' : ''}`}>
-                          <span className="fs-pill-text">
-                            {isMatchedWeek ? 'This Week’s Episode' : 'FS4KIDS'}
-                          </span>
-                        </span>
-                      </div>
-                      <div className="fs-kids-card-body">
-                        <h4 className="fs-kids-title">
-                          <HonorificText text={ep.title} />
-                        </h4>
-                        <p className="fs-kids-desc">
-                          <HonorificText text={ep.description} />
-                        </p>
-                        <span className="fs-kids-cta">
-                          <span>Watch on MTA</span>
-                          <AppIcon name="external-link" size={13} />
-                        </span>
-                      </div>
-                    </a>
-                  );
-                })}
-              </div>
-            )}
-
-            <div className="fs-fs4kids-footer">
-              <a
-                href={kidsBrandUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="fs-text-link"
-              >
-                <span>Browse all FS4KIDS on MTA</span>
-                <AppIcon name="external-link" size={14} />
-              </a>
+          {talkOpen && (
+            <div id="fs-talk-panel" className="fs-talk-panel">
+              <blockquote className="fs-talk-quote">
+                <p className="fs-talk-text">
+                  <HonorificText text={talkPrompt} />
+                </p>
+              </blockquote>
             </div>
-          </div>
-        )}
+          )}
+        </div>
+      )}
+
+      {/* Compact External Weekly Quiz Links */}
+      <div className="fs-quiz-external-row" aria-label="External weekly quizzes">
+        <a
+          href={atfalQuizUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="fs-portal-link"
+        >
+          <span>Atfal USA Weekly Quiz</span>
+          <span className="fs-portal-tag">Open ↗</span>
+        </a>
+        <a
+          href={nasiratQuizUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="fs-portal-link"
+        >
+          <span>Nasirat USA Weekly Quiz</span>
+          <span className="fs-portal-tag">Open ↗</span>
+        </a>
       </div>
-    </section>
+    </div>
   );
 }
 
-export default KidsFamilySection;
+export default QuizView;

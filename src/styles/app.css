@@ -250,32 +250,56 @@ p {
   white-space: nowrap;
 }
 
-.fs-nav {
+.fs-tabs {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  flex-shrink: 0;
 }
 
-.fs-nav-link {
-  padding: 8px 14px;
+.fs-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 15px;
+  border: 0;
   border-radius: var(--radius-pill);
+  background: transparent;
   color: var(--ink-secondary);
-  font-size: 0.85rem;
-  font-weight: 500;
-  text-decoration: none;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
   transition:
     background-color var(--motion-fast) var(--ease-calm),
-    color var(--motion-fast) var(--ease-calm);
+    color var(--motion-fast) var(--ease-calm),
+    box-shadow var(--motion-fast) var(--ease-calm);
 }
 
-.fs-nav-link:hover {
-  background: var(--accent-gold-tint);
+.fs-tab:hover {
   color: var(--ink-primary);
+  background: var(--accent-gold-tint);
 }
 
-.fs-nav-link:focus-visible {
+.fs-tab--active {
+  background: var(--accent-primary);
+  color: var(--on-accent);
+  box-shadow: var(--shadow-soft);
+}
+
+.fs-tab--active:hover {
+  background: var(--accent-primary-hover);
+  color: var(--on-accent);
+}
+
+.fs-tab:focus-visible {
   outline: 3px solid var(--focus-ring);
   outline-offset: 2px;
 }
@@ -346,18 +370,24 @@ p {
    ========================================================================== */
 .fs-main {
   width: 100%;
-  max-width: 1120px;
+  max-width: 1040px;
   margin: 0 auto;
-  padding: 28px 24px 64px 24px;
+  padding: 24px 24px 56px 24px;
   display: flex;
   flex-direction: column;
-  gap: 52px;
+  gap: 28px;
+}
+
+.fs-tabpanel {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
 }
 
 .fs-stage {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 20px;
   scroll-margin-top: 90px;
 }
 
@@ -573,7 +603,7 @@ p {
 
 .fs-hero-banner {
   position: relative;
-  height: clamp(190px, 28vw, 290px);
+  height: clamp(148px, 20vw, 210px);
   background: var(--bg-banner-fallback);
   overflow: hidden;
 }
@@ -2296,9 +2326,248 @@ p {
 }
 
 /* ==========================================================================
+   Disclosures, Watch, Quiz, About & Slim Footer
+   ========================================================================== */
+.fs-disclosure-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.fs-disclosure {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+  overflow: hidden;
+}
+
+.fs-disclosure-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-primary);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--ease-calm),
+    color var(--motion-fast) var(--ease-calm);
+}
+
+.fs-disclosure-btn:hover {
+  background: var(--accent-gold-tint);
+}
+
+.fs-disclosure-btn--open {
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.fs-disclosure-btn:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.fs-disclosure-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.fs-disclosure-icon {
+  color: var(--accent-gold-ink);
+  flex-shrink: 0;
+}
+
+.fs-disclosure-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+  white-space: nowrap;
+}
+
+.fs-disclosure-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink-muted);
+  flex-shrink: 0;
+}
+
+.fs-disclosure-panel {
+  padding: 16px 18px 18px 18px;
+  background: var(--bg-surface-solid);
+}
+
+.fs-highlights--embedded {
+  padding: 4px 4px 4px 20px;
+  background: transparent;
+  border: 0;
+}
+
+.fs-synopsis-wrap--embedded {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.fs-disclosure-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.fs-archive-card--embedded {
+  box-shadow: none;
+  border-color: var(--border-subtle);
+}
+
+.fs-toggle-icon--sage {
+  background: var(--accent-sage-tint);
+  border-color: var(--accent-sage-border);
+  color: var(--accent-sage-ink);
+}
+
+.fs-watch-card {
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--shadow-card), var(--glass-bevel);
+  overflow: hidden;
+}
+
+.fs-watch-banner {
+  height: clamp(160px, 24vw, 240px);
+}
+
+.fs-watch-title {
+  font-size: clamp(1.45rem, 2.7vw, 2rem);
+}
+
+.fs-talk-panel {
+  padding: 18px 22px;
+  border-radius: var(--radius-lg);
+  background: var(--accent-sage-tint);
+  border: 1px solid var(--accent-sage-border);
+}
+
+.fs-quiz-external-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.fs-about-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.fs-about-card {
+  padding: 24px 26px;
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.fs-about-title {
+  font-family: var(--font-serif);
+  font-size: clamp(1.4rem, 2.4vw, 1.8rem);
+  font-weight: 600;
+  line-height: 1.24;
+  color: var(--ink-primary);
+}
+
+.fs-about-sub-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.fs-about-copy {
+  font-size: 0.94rem;
+  line-height: 1.62;
+  color: var(--ink-secondary);
+  max-width: var(--measure-prose);
+}
+
+.fs-about-note {
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--ink-muted);
+  max-width: var(--measure-prose);
+}
+
+.fs-about-actions {
+  margin-top: auto;
+  padding-top: 6px;
+}
+
+.fs-footer-inner--slim {
+  padding: 0;
+  gap: 12px;
+}
+
+.fs-footer-brand {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.fs-footer-tab-btn {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.fs-footer-tab-btn:hover {
+  color: var(--accent-gold-ink);
+  text-decoration: underline;
+}
+
+/* ==========================================================================
    Responsive Breakpoints
    ========================================================================== */
 @media (max-width: 960px) {
+  .fs-header-inner {
+    flex-wrap: wrap;
+    row-gap: 10px;
+  }
+
+  .fs-tabs {
+    order: 3;
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border-radius: var(--radius-md);
+  }
+
+  .fs-tab {
+    border-radius: var(--radius-sm);
+    padding: 0 8px;
+    font-size: 0.8rem;
+    gap: 5px;
+  }
+
   .fs-kids-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -2307,8 +2576,8 @@ p {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .fs-nav {
-    display: none;
+  .fs-about-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -2316,6 +2585,7 @@ p {
   .fs-header-inner {
     padding: 10px 14px;
     gap: 8px;
+    row-gap: 10px;
   }
 
   .fs-brand-source-pill {
@@ -2345,8 +2615,8 @@ p {
   }
 
   .fs-main {
-    padding: 20px 16px 48px 16px;
-    gap: 40px;
+    padding: 18px 14px 48px 14px;
+    gap: 24px;
   }
 
   .fs-hero-banner-overlay {
@@ -2354,18 +2624,23 @@ p {
   }
 
   .fs-hero-body {
-    padding: 20px 18px 22px 18px;
+    padding: 18px 16px 20px 16px;
   }
 
   .fs-quiz-card,
   .fs-archive-card,
-  .fs-portals-card {
+  .fs-portals-card,
+  .fs-about-card {
     padding: 18px 16px;
   }
 
   .fs-fs4kids-toggle {
     padding: 14px 16px;
     gap: 12px;
+  }
+
+  .fs-disclosure-panel {
+    padding: 14px 14px 16px 14px;
   }
 
   .fs-modal {
@@ -2400,7 +2675,8 @@ p {
 
 @media (max-width: 580px) {
   .fs-kids-grid,
-  .fs-portals-grid {
+  .fs-portals-grid,
+  .fs-quiz-external-row {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -2433,5 +2709,12 @@ p {
 
   .fs-brand-urdu {
     display: none;
+  }
+
+  .fs-tab {
+    font-size: 0.76rem;
+    min-height: 36px;
+    padding: 0 4px;
+    gap: 4px;
   }
 }

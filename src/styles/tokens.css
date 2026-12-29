@@ -1,0 +1,126 @@
+/* src/styles/tokens.css — MTA Broadcast & Masjid Mubarak Design Tokens */
+
+:root {
+  /* Typography */
+  --font-display: 'Alexandria', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-sans: 'Alexandria', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-serif: 'Newsreader', Georgia, 'Times New Roman', serif;
+  --font-urdu: 'Noto Nastaliq Urdu', 'Noto Naskh Arabic', serif;
+  --font-arabic: 'Noto Naskh Arabic', Georgia, serif;
+
+  /* Editorial Reading Measure */
+  --measure-prose: 60ch;
+  --measure-quote: 52ch;
+
+  /* Radii */
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 24px;
+  --radius-pill: 999px;
+
+  /* Motion */
+  --motion-fast: 150ms;
+  --motion-base: 260ms;
+  --ease-calm: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Light Mode — Warm Alabaster Paper, Deep MTA Navy, Antique Bronze & Mubarak Sage */
+  --bg-canvas: #F6F5F0;
+  --bg-ambient:
+    radial-gradient(ellipse 80% 480px at 14% -8%, rgba(17, 45, 92, 0.08), transparent 62%),
+    radial-gradient(ellipse 68% 440px at 88% 4%, rgba(154, 107, 34, 0.10), transparent 60%),
+    radial-gradient(ellipse 72% 480px at 50% 106%, rgba(30, 107, 76, 0.07), transparent 64%);
+  --bg-surface: rgba(255, 255, 255, 0.88);
+  --bg-surface-solid: #FFFFFF;
+  --bg-subtle: rgba(240, 238, 230, 0.88);
+  --bg-banner-fallback: #10203E;
+  --glass-blur: blur(20px) saturate(145%);
+  --glass-bevel: inset 0 1px 0 rgba(255, 255, 255, 0.92), inset 0 0 0 1px rgba(17, 45, 92, 0.05);
+
+  --border-subtle: rgba(11, 22, 44, 0.12);
+  --border-strong: rgba(11, 22, 44, 0.24);
+
+  --ink-primary: #0B162C;
+  --ink-secondary: #324158;
+  --ink-muted: #58677E;
+
+  --accent-primary: #112D5C;
+  --accent-primary-hover: #0C2147;
+  --accent-primary-tint: rgba(17, 45, 92, 0.09);
+  --accent-primary-ink: #112D5C;
+  --accent-primary-border: rgba(17, 45, 92, 0.28);
+  --on-accent: #FFFFFF;
+
+  --accent-gold: #9A6B22;
+  --accent-gold-hover: #7E5517;
+  --accent-gold-tint: rgba(154, 107, 34, 0.12);
+  --accent-gold-ink: #7C5314;
+  --accent-gold-border: rgba(154, 107, 34, 0.34);
+
+  --accent-sage: #1E6B4C;
+  --accent-sage-tint: rgba(30, 107, 76, 0.11);
+  --accent-sage-ink: #16553C;
+  --accent-sage-border: rgba(30, 107, 76, 0.30);
+
+  --quiz-wrong-bg: rgba(164, 58, 44, 0.08);
+  --quiz-wrong-border: rgba(164, 58, 44, 0.42);
+  --quiz-wrong-ink: #8C2D20;
+
+  --focus-ring: #9A6B22;
+  --shadow-soft: 0 4px 16px rgba(11, 22, 44, 0.06);
+  --shadow-card: 0 12px 34px rgba(11, 22, 44, 0.08), 0 2px 6px rgba(11, 22, 44, 0.04);
+  --shadow-elevated: 0 22px 54px rgba(11, 22, 44, 0.14), 0 4px 14px rgba(11, 22, 44, 0.06);
+
+  color-scheme: light;
+}
+
+/* Dark Mode (Default) — MTA Broadcast Midnight Navy, Antique Gold & Mubarak Mihrab Sage */
+[data-theme='dark'] {
+  --bg-canvas: #070F21;
+  --bg-ambient:
+    radial-gradient(ellipse 84% 520px at 14% -8%, rgba(212, 169, 100, 0.12), transparent 62%),
+    radial-gradient(ellipse 68% 460px at 88% 4%, rgba(95, 179, 138, 0.10), transparent 58%),
+    radial-gradient(ellipse 76% 540px at 50% 108%, rgba(28, 66, 138, 0.18), transparent 66%);
+  --bg-surface: rgba(14, 24, 46, 0.84);
+  --bg-surface-solid: #0E182E;
+  --bg-subtle: rgba(21, 35, 62, 0.78);
+  --bg-banner-fallback: #0B162C;
+  --glass-blur: blur(22px) saturate(155%);
+  --glass-bevel: inset 0 1px 0 rgba(255, 255, 255, 0.11), inset 0 0 0 1px rgba(212, 169, 100, 0.06);
+
+  --border-subtle: rgba(205, 217, 238, 0.13);
+  --border-strong: rgba(205, 217, 238, 0.25);
+
+  --ink-primary: #F5F7FA;
+  --ink-secondary: #BDCAE0;
+  --ink-muted: #8798B6;
+
+  --accent-primary: #D4A964;
+  --accent-primary-hover: #E3BC7C;
+  --accent-primary-tint: rgba(212, 169, 100, 0.15);
+  --accent-primary-ink: #F2D299;
+  --accent-primary-border: rgba(212, 169, 100, 0.40);
+  --on-accent: #081020;
+
+  --accent-gold: #D4A964;
+  --accent-gold-hover: #E3BC7C;
+  --accent-gold-tint: rgba(212, 169, 100, 0.15);
+  --accent-gold-ink: #F2D299;
+  --accent-gold-border: rgba(212, 169, 100, 0.40);
+
+  --accent-sage: #5FB38A;
+  --accent-sage-tint: rgba(95, 179, 138, 0.15);
+  --accent-sage-ink: #9EE0BF;
+  --accent-sage-border: rgba(95, 179, 138, 0.36);
+
+  --quiz-wrong-bg: rgba(232, 128, 112, 0.11);
+  --quiz-wrong-border: rgba(232, 128, 112, 0.46);
+  --quiz-wrong-ink: #F7B4A8;
+
+  --focus-ring: #E3BC7C;
+  --shadow-soft: 0 6px 20px rgba(3, 8, 20, 0.34);
+  --shadow-card: 0 14px 36px rgba(2, 7, 18, 0.46), 0 2px 8px rgba(2, 7, 18, 0.28);
+  --shadow-elevated: 0 26px 64px rgba(1, 5, 14, 0.66), 0 4px 16px rgba(1, 5, 14, 0.36);
+
+  color-scheme: dark;
+}

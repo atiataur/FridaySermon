@@ -24,11 +24,24 @@ import {
   type SermonPopoutHandle,
   type SermonPopoutMode,
 } from '../utils/sermonPopoutWindow';
+import { useProfiles } from './ProfileContext';
+import {
+  SERMON_PLAYBACK_RATES,
+  type SavedSermonProgress,
+  type SermonAudioLang,
+  type SermonListenRecord,
+  type SermonPlaybackRate,
+} from '../types/sermonProfile';
 
-export type SermonAudioLang = 'en' | 'ur';
+export {
+  SERMON_PLAYBACK_RATES,
+  type SavedSermonProgress,
+  type SermonAudioLang,
+  type SermonListenRecord,
+  type SermonPlaybackRate,
+};
+
 export type SermonCaptionsStatus = 'idle' | 'loading' | 'ready' | 'pending' | 'unavailable';
-export const SERMON_PLAYBACK_RATES = [0.75, 1, 1.25, 1.5, 2] as const;
-export type SermonPlaybackRate = (typeof SERMON_PLAYBACK_RATES)[number];
 
 export interface SyncedCaptionCue {
   id: number;
@@ -37,33 +50,12 @@ export interface SyncedCaptionCue {
   text: string;
 }
 
-const SERMON_PROGRESS_STORAGE_KEY = 'fs_sermon_progress_v1';
-const SERMON_HISTORY_STORAGE_KEY = 'fs_sermon_history_v1';
-const SERMON_RATE_STORAGE_KEY = 'fs_sermon_rate_v1';
-const SERMON_CAPTION_OFFSET_STORAGE_KEY = 'fs_sermon_caption_offset_v2';
-const MAX_SAVED_SERMONS = 12;
-const MAX_SAVED_HISTORY = 200;
 const MIN_RESUME_SECONDS = 5;
 const MIN_COMPLETION_DURATION_SECONDS = 30;
 const COMPLETION_THRESHOLD_RATIO = 0.98;
 const COMPLETION_TAIL_SECONDS = 15;
 const REARM_REPLAY_MAX_RATIO = 0.85;
 const REARM_REPLAY_TAIL_MARGIN_SECONDS = 60;
-
-export interface SavedSermonProgress {
-  sermonDate: string;
-  currentTime: number;
-  duration: number;
-  lang: SermonAudioLang;
-  updatedAt: number;
-}
-
-export interface SermonListenRecord {
-  sermonDate: string;
-  listenCount: number;
-  lastCompletedAt: number;
-  lastCompletedLang: SermonAudioLang;
-}
 
 export interface SermonJustCompletedEvent {
   sermonDate: string;
@@ -196,193 +188,26 @@ function isBelowRearmThreshold(currentTime: number, duration: number): boolean {
   return currentTime < threshold;
 }
 
-function readStoredProgressMap(): Record<string, SavedSermonProgress> {
-  if (typeof window === 'undefined') return {};
-  try {
-    const raw = window.localStorage.getItem(SERMON_PROGRESS_STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as unknown;
-    if (!parsed || typeof parsed !== 'object') return {};
-    const out: Record<string, SavedSermonProgress> = {};
-    for (const [dateKey, val] of Object.entries(parsed as Record<string, unknown>)) {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey) || !val || typeof val !== 'object') continue;
-      const rec = val as Record<string, unknown>;
-      const ct = typeof rec.currentTime === 'number' && Number.isFinite(rec.currentTime) ? rec.currentTime : 0;
-      const dur = typeof rec.duration === 'number' && Number.isFinite(rec.duration) ? rec.duration : 0;
-      const lang: SermonAudioLang = rec.lang === 'ur' ? 'ur' : 'en';
-      const updatedAt =
-        typeof rec.updatedAt === 'number' && Number.isFinite(rec.updatedAt) ? rec.updatedAt : 0;
-      if (isResumablePosition(ct, dur)) {
-        out[dateKey] = {
-          sermonDate: dateKey,
-          currentTime: Math.floor(ct),
-          duration: Math.floor(dur),
-          lang,
-          updatedAt,
-        };
-      }
-    }
-    return out;
-  } catch {
-    return {};
-  }
-}
-
-function writeStoredProgressMap(map: Record<string, SavedSermonProgress>): void {
-  if (typeof window === 'undefined') return;
-  try {
-    const entries = Object.entries(map)
-      .sort((a, b) => b[1].updatedAt - a[1].updatedAt)
-      .slice(0, MAX_SAVED_SERMONS);
-    const trimmed: Record<string, SavedSermonProgress> = {};
-    for (const [k, v] of entries) {
-      trimmed[k] = v;
-    }
-    window.localStorage.setItem(SERMON_PROGRESS_STORAGE_KEY, JSON.stringify(trimmed));
-  } catch {
-    // Ignore storage quota / private mode restrictions
-  }
-}
-
-function readStoredListenHistory(): Record<string, SermonListenRecord> {
-  if (typeof window === 'undefined') return {};
-  try {
-    const raw = window.localStorage.getItem(SERMON_HISTORY_STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as unknown;
-    if (!parsed || typeof parsed !== 'object') return {};
-    const out: Record<string, SermonListenRecord> = {};
-    for (const [dateKey, val] of Object.entries(parsed as Record<string, unknown>)) {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey) || !val || typeof val !== 'object') continue;
-      const rec = val as Record<string, unknown>;
-      const listenCount =
-        typeof rec.listenCount === 'number' && Number.isFinite(rec.listenCount)
-          ? Math.floor(rec.listenCount)
-          : 0;
-      const lastCompletedAt =
-        typeof rec.lastCompletedAt === 'number' && Number.isFinite(rec.lastCompletedAt)
-          ? rec.lastCompletedAt
-          : 0;
-      const lastCompletedLang: SermonAudioLang = rec.lastCompletedLang === 'ur' ? 'ur' : 'en';
-      if (listenCount > 0) {
-        out[dateKey] = {
-          sermonDate: dateKey,
-          listenCount,
-          lastCompletedAt,
-          lastCompletedLang,
-        };
-      }
-    }
-    return out;
-  } catch {
-    return {};
-  }
-}
-
-function writeStoredListenHistory(map: Record<string, SermonListenRecord>): void {
-  if (typeof window === 'undefined') return;
-  try {
-    const entries = Object.entries(map)
-      .sort((a, b) => b[1].lastCompletedAt - a[1].lastCompletedAt)
-      .slice(0, MAX_SAVED_HISTORY);
-    const trimmed: Record<string, SermonListenRecord> = {};
-    for (const [k, v] of entries) {
-      trimmed[k] = v;
-    }
-    window.localStorage.setItem(SERMON_HISTORY_STORAGE_KEY, JSON.stringify(trimmed));
-  } catch {
-    // Ignore storage quota / private mode restrictions
-  }
-}
-
-function readStoredPlaybackRate(): SermonPlaybackRate {
-  if (typeof window === 'undefined') return 1;
-  try {
-    const raw = Number(window.localStorage.getItem(SERMON_RATE_STORAGE_KEY));
-    if (SERMON_PLAYBACK_RATES.includes(raw as SermonPlaybackRate)) {
-      return raw as SermonPlaybackRate;
-    }
-  } catch {
-    // Ignore storage restriction
-  }
-  return 1;
-}
-
-function writeStoredPlaybackRate(rate: SermonPlaybackRate): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(SERMON_RATE_STORAGE_KEY, String(rate));
-  } catch {
-    // Ignore storage restriction
-  }
-}
-
-function readStoredCaptionOffsets(): Record<string, number> {
-  if (typeof window === 'undefined') return {};
-  try {
-    const raw = window.localStorage.getItem(SERMON_CAPTION_OFFSET_STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as unknown;
-    if (!parsed || typeof parsed !== 'object') return {};
-    const out: Record<string, number> = {};
-    for (const [key, val] of Object.entries(parsed as Record<string, unknown>)) {
-      if (!/^\d{4}-\d{2}-\d{2}:(?:en|ur)$/.test(key)) continue;
-      if (typeof val === 'number' && Number.isFinite(val) && val >= -600 && val <= 600 && val !== 0) {
-        out[key] = Math.round(val * 10) / 10;
-      }
-    }
-    return out;
-  } catch {
-    return {};
-  }
-}
-
-function writeStoredCaptionOffset(
-  sermonDate: string,
-  lang: SermonAudioLang,
-  offsetSeconds: number
-): void {
-  if (typeof window === 'undefined' || !/^\d{4}-\d{2}-\d{2}$/.test(sermonDate)) return;
-  const storageKey = `${sermonDate}:${lang}`;
-  try {
-    const current = readStoredCaptionOffsets();
-    const clamped = Math.max(-600, Math.min(600, Math.round(offsetSeconds * 10) / 10));
-    if (clamped === 0) {
-      delete current[storageKey];
-    } else {
-      delete current[storageKey];
-      current[storageKey] = clamped;
-    }
-    const keys = Object.keys(current);
-    const trimmedKeys = keys.slice(Math.max(0, keys.length - MAX_SAVED_SERMONS * 2));
-    const trimmed: Record<string, number> = {};
-    for (const k of trimmedKeys) {
-      trimmed[k] = current[k]!;
-    }
-    window.localStorage.setItem(SERMON_CAPTION_OFFSET_STORAGE_KEY, JSON.stringify(trimmed));
-  } catch {
-    // Ignore storage quota / private mode restrictions
-  }
-}
-
 export function SermonAudioProvider({ children }: { children: ReactNode }) {
+  const {
+    activeProfile,
+    registerBeforeSwitch,
+    setProgressByDate: saveProfileProgressMap,
+    setListenHistoryByDate: saveProfileListenHistory,
+    setPlaybackRate: saveProfilePlaybackRate,
+    setCaptionOffset: saveProfileCaptionOffset,
+  } = useProfiles();
+
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [track, setTrack] = useState<SermonAudioTrack | null>(null);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [isBuffering, setIsBuffering] = useState<boolean>(false);
   const [currentTime, setCurrentTime] = useState<number>(0);
   const [duration, setDuration] = useState<number>(0);
-  const [playbackRate, setPlaybackRateState] = useState<SermonPlaybackRate>(readStoredPlaybackRate);
   const [isMuted, setIsMuted] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [inlineMountCount, setInlineMountCount] = useState<number>(0);
   const [resumedFromSeconds, setResumedFromSeconds] = useState<number | null>(null);
-  const [progressByDate, setProgressByDate] = useState<Record<string, SavedSermonProgress>>(
-    readStoredProgressMap
-  );
-  const [listenHistoryByDate, setListenHistoryByDate] = useState<Record<string, SermonListenRecord>>(
-    readStoredListenHistory
-  );
   const [justCompletedSermon, setJustCompletedSermon] = useState<SermonJustCompletedEvent | null>(
     null
   );
@@ -407,6 +232,10 @@ export function SermonAudioProvider({ children }: { children: ReactNode }) {
   const isDocumentPipSupported = useMemo(() => isDocumentPipAvailable(), []);
   const isPopoutOpen = popoutContainer !== null;
 
+  const progressByDate = activeProfile.data.progressByDate;
+  const listenHistoryByDate = activeProfile.data.listenHistoryByDate;
+  const playbackRate = activeProfile.data.playbackRate;
+
   const trackRef = useRef<SermonAudioTrack | null>(track);
   trackRef.current = track;
   const currentTimeRef = useRef<number>(currentTime);
@@ -419,22 +248,27 @@ export function SermonAudioProvider({ children }: { children: ReactNode }) {
   progressByDateRef.current = progressByDate;
   const listenHistoryByDateRef = useRef<Record<string, SermonListenRecord>>(listenHistoryByDate);
   listenHistoryByDateRef.current = listenHistoryByDate;
+  const captionOffsetsRef = useRef<Record<string, number>>(activeProfile.data.captionOffsets);
+  captionOffsetsRef.current = activeProfile.data.captionOffsets;
   const completedRunSermonRef = useRef<string | null>(null);
   const pendingResumeTimeRef = useRef<number | null>(null);
   const lastPersistMsRef = useRef<number>(0);
+  const switchingProfileRef = useRef<boolean>(false);
 
   const isInlineVisible = inlineMountCount > 0;
   const isStickyDockActive = track !== null;
 
-  const clearSavedProgressForDate = useCallback((sermonDate: string) => {
-    const prevMap = progressByDateRef.current;
-    if (!prevMap[sermonDate]) return;
-    const nextMap = { ...prevMap };
-    delete nextMap[sermonDate];
-    progressByDateRef.current = nextMap;
-    setProgressByDate(nextMap);
-    writeStoredProgressMap(nextMap);
-  }, []);
+  const clearSavedProgressForDate = useCallback(
+    (sermonDate: string) => {
+      const prevMap = progressByDateRef.current;
+      if (!prevMap[sermonDate]) return;
+      const nextMap = { ...prevMap };
+      delete nextMap[sermonDate];
+      progressByDateRef.current = nextMap;
+      saveProfileProgressMap(nextMap);
+    },
+    [saveProfileProgressMap]
+  );
 
   const recordSermonCompletion = useCallback(
     (sermonDate: string, lang: SermonAudioLang) => {
@@ -456,8 +290,7 @@ export function SermonAudioProvider({ children }: { children: ReactNode }) {
       };
       const nextMap = { ...prevMap, [sermonDate]: nextRecord };
       listenHistoryByDateRef.current = nextMap;
-      setListenHistoryByDate(nextMap);
-      writeStoredListenHistory(nextMap);
+      saveProfileListenHistory(nextMap);
       setJustCompletedSermon({
         sermonDate,
         listenCount: nextCount,
@@ -465,7 +298,7 @@ export function SermonAudioProvider({ children }: { children: ReactNode }) {
       });
       clearSavedProgressForDate(sermonDate);
     },
-    [clearSavedProgressForDate]
+    [clearSavedProgressForDate, saveProfileListenHistory]
   );
 
   const dismissJustCompleted = useCallback(() => {
@@ -474,6 +307,7 @@ export function SermonAudioProvider({ children }: { children: ReactNode }) {
 
   const persistProgressForCurrent = useCallback(
     (force = false) => {
+      if (switchingProfileRef.current) return;
       const active = trackRef.current;
       const el = audioRef.current;
       if (!active || !el) return;
@@ -507,13 +341,12 @@ export function SermonAudioProvider({ children }: { children: ReactNode }) {
         }
         const nextMap = { ...prevMap, [active.sermonDate]: nextEntry };
         progressByDateRef.current = nextMap;
-        setProgressByDate(nextMap);
-        writeStoredProgressMap(nextMap);
+        saveProfileProgressMap(nextMap);
       } else if (isCompletedPosition(ct, dur)) {
         recordSermonCompletion(active.sermonDate, active.lang);
       }
     },
-    [recordSermonCompletion]
+    [recordSermonCompletion, saveProfileProgressMap]
   );
 
   useEffect(() => {
@@ -942,14 +775,16 @@ export function SermonAudioProvider({ children }: { children: ReactNode }) {
     }
   }, [clearSavedProgressForDate]);
 
-  const setPlaybackRate = useCallback((rate: SermonPlaybackRate) => {
-    setPlaybackRateState(rate);
-    playbackRateRef.current = rate;
-    writeStoredPlaybackRate(rate);
-    if (audioRef.current) {
-      audioRef.current.playbackRate = rate;
-    }
-  }, []);
+  const setPlaybackRate = useCallback(
+    (rate: SermonPlaybackRate) => {
+      playbackRateRef.current = rate;
+      saveProfilePlaybackRate(rate);
+      if (audioRef.current) {
+        audioRef.current.playbackRate = rate;
+      }
+    },
+    [saveProfilePlaybackRate]
+  );
 
   const cyclePlaybackRate = useCallback(() => {
     const currentIdx = SERMON_PLAYBACK_RATES.indexOf(playbackRateRef.current);
@@ -1079,24 +914,27 @@ export function SermonAudioProvider({ children }: { children: ReactNode }) {
     setCaptionsOpenState(nextOpen);
   }, [syncPopoutHeightForCaptions]);
 
-  const nudgeCaptionOffset = useCallback((deltaSeconds: number) => {
-    setCaptionOffsetAdjustment((prev) => {
-      const next = Math.max(-600, Math.min(600, Math.round((prev + deltaSeconds) * 10) / 10));
-      const active = trackRef.current;
-      if (active?.sermonDate) {
-        writeStoredCaptionOffset(active.sermonDate, active.lang, next);
-      }
-      return next;
-    });
-  }, []);
+  const nudgeCaptionOffset = useCallback(
+    (deltaSeconds: number) => {
+      setCaptionOffsetAdjustment((prev) => {
+        const next = Math.max(-600, Math.min(600, Math.round((prev + deltaSeconds) * 10) / 10));
+        const active = trackRef.current;
+        if (active?.sermonDate) {
+          saveProfileCaptionOffset(active.sermonDate, active.lang, next);
+        }
+        return next;
+      });
+    },
+    [saveProfileCaptionOffset]
+  );
 
   const resetCaptionOffset = useCallback(() => {
     setCaptionOffsetAdjustment(0);
     const active = trackRef.current;
     if (active?.sermonDate) {
-      writeStoredCaptionOffset(active.sermonDate, active.lang, 0);
+      saveProfileCaptionOffset(active.sermonDate, active.lang, 0);
     }
-  }, []);
+  }, [saveProfileCaptionOffset]);
 
   // Track viewport changes for desktop pop-out button visibility
   useEffect(() => {
@@ -1124,7 +962,7 @@ export function SermonAudioProvider({ children }: { children: ReactNode }) {
     }
   }, [captionsOpen, syncPopoutHeightForCaptions]);
 
-  // Restore saved manual sync offset when switching sermon dates or languages
+  // Restore saved manual sync offset when switching sermon dates, languages, or profiles
   const activeSermonDate = track?.sermonDate ?? null;
   const activeLang = track?.lang ?? null;
   useEffect(() => {
@@ -1132,9 +970,8 @@ export function SermonAudioProvider({ children }: { children: ReactNode }) {
       setCaptionOffsetAdjustment(0);
       return;
     }
-    const savedOffsets = readStoredCaptionOffsets();
-    setCaptionOffsetAdjustment(savedOffsets[`${activeSermonDate}:${activeLang}`] ?? 0);
-  }, [activeSermonDate, activeLang]);
+    setCaptionOffsetAdjustment(captionOffsetsRef.current[`${activeSermonDate}:${activeLang}`] ?? 0);
+  }, [activeSermonDate, activeLang, activeProfile.id]);
 
   // Clear stale captions payload when switching sermon dates
   useEffect(() => {
@@ -1311,6 +1148,47 @@ export function SermonAudioProvider({ children }: { children: ReactNode }) {
     setResumedFromSeconds(null);
     setError(null);
   }, [closePopout, persistProgressForCurrent]);
+
+  // Flush outgoing profile progress and cleanly stop audio before switching profiles
+  // so Person A's live position never leaks into Person B's profile.
+  useEffect(() => {
+    return registerBeforeSwitch(() => {
+      persistProgressForCurrent(true);
+      switchingProfileRef.current = true;
+      completedRunSermonRef.current = null;
+      setJustCompletedSermon(null);
+      closePopout();
+      setCaptionsOpenState(false);
+      setPopoutError(null);
+      const el = audioRef.current;
+      if (el) {
+        el.pause();
+        el.removeAttribute('src');
+        el.load();
+      }
+      pendingResumeTimeRef.current = null;
+      setTrack(null);
+      trackRef.current = null;
+      setIsPlaying(false);
+      setIsBuffering(false);
+      setCurrentTime(0);
+      currentTimeRef.current = 0;
+      setDuration(0);
+      setResumedFromSeconds(null);
+      setError(null);
+    });
+  }, [registerBeforeSwitch, persistProgressForCurrent, closePopout]);
+
+  // Sync playback rate and transient completion state whenever the active profile changes
+  useEffect(() => {
+    switchingProfileRef.current = false;
+    completedRunSermonRef.current = null;
+    setJustCompletedSermon(null);
+    setResumedFromSeconds(null);
+    if (audioRef.current) {
+      audioRef.current.playbackRate = playbackRateRef.current;
+    }
+  }, [activeProfile.id]);
 
   // OS Media Session API integration (hardware media keys, Lock Screen, macOS/Windows tray)
   useEffect(() => {

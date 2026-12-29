@@ -109,7 +109,7 @@ export function SermonArchiveSection({
             Browse Past Sermons
           </h2>
           <p className="fs-section-sub">
-            Search any Friday Sermon by topic or year, or revisit the ones you saved on this device.
+            Search any Friday Sermon by topic or year, or revisit the ones saved for the active profile.
           </p>
         </div>
         <a

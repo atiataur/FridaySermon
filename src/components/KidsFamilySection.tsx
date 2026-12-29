@@ -6,6 +6,7 @@ import {
   type LiveFridaySermonData,
 } from '../services/fridaySermonService';
 import { LANDMARK_SERMON_QUIZZES } from '../data/landmarkQuizzes';
+import { useProfiles } from '../context/ProfileContext';
 import { AppIcon, ChevronIcon, HonorificText } from './ui';
 
 export interface KidsFamilySectionProps {
@@ -25,6 +26,7 @@ export function KidsFamilySection({
   kidsBrandUrl,
   kidsLoading,
 }: KidsFamilySectionProps) {
+  const { activeProfile, recordQuizCompletion } = useProfiles();
   const quizSets = useMemo<readonly FridaySermonQuizSet[]>(() => {
     const list: FridaySermonQuizSet[] = [];
     if (latestSermon && latestSermon.questions.length > 0) {
@@ -41,6 +43,7 @@ export function KidsFamilySection({
   const [hadWrongAttempt, setHadWrongAttempt] = useState<boolean>(false);
   const [firstTryCorrect, setFirstTryCorrect] = useState<number>(0);
   const [quizFinished, setQuizFinished] = useState<boolean>(false);
+  const [fs4kidsOpen, setFs4kidsOpen] = useState<boolean>(false);
   const [brokenThumbs, setBrokenThumbs] = useState<Record<string, boolean>>({});
 
   // Default to the live weekly quiz once it loads
@@ -56,6 +59,15 @@ export function KidsFamilySection({
     }
   }, [latestSermon]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Reset transient quiz attempt state when switching family profiles
+  useEffect(() => {
+    setQuestionIndex(0);
+    setSelectedOption(null);
+    setHadWrongAttempt(false);
+    setFirstTryCorrect(0);
+    setQuizFinished(false);
+  }, [activeProfile.id]);
+
   const activeQuizSet =
     quizSets.find((q) => q.id === selectedQuizId) ?? quizSets[0] ?? LANDMARK_SERMON_QUIZZES[0]!;
   const safeIndex = Math.min(
@@ -66,6 +78,7 @@ export function KidsFamilySection({
   const totalQuestions = activeQuizSet.questions.length;
   const isCorrect = selectedOption === currentQuestion.correctIndex;
   const isWrong = selectedOption !== null && !isCorrect;
+  const activeQuizHistory = activeProfile.data.quizHistory[activeQuizSet.id] ?? null;
 
   const resetQuiz = (nextId?: string) => {
     if (nextId) setSelectedQuizId(nextId);
@@ -92,6 +105,7 @@ export function KidsFamilySection({
       setSelectedOption(null);
       setHadWrongAttempt(false);
     } else {
+      recordQuizCompletion(activeQuizSet.id, activeQuizSet.title, firstTryCorrect, totalQuestions);
       setQuizFinished(true);
     }
   };
@@ -104,6 +118,9 @@ export function KidsFamilySection({
     const rest = kidsEpisodes.filter((ep) => ep.sermonDate !== targetDate);
     return [...matched, ...rest].slice(0, 6);
   }, [kidsEpisodes, targetDate]);
+  const hasMatchedWeekEpisode = Boolean(
+    targetDate && orderedEpisodes.some((ep) => ep.sermonDate === targetDate)
+  );
 
   const talkPrompt = activeSermon?.talkTogetherPrompt ?? latestSermon?.talkTogetherPrompt;
 
@@ -123,15 +140,6 @@ export function KidsFamilySection({
             A calm weekly quiz, a table discussion prompt, and MTA’s Friday Sermon 4 Kids — made for children, teens, and parents alike.
           </p>
         </div>
-        <a
-          href={kidsBrandUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="fs-text-link"
-        >
-          <span>All FS4KIDS on MTA</span>
-          <AppIcon name="external-link" size={14} />
-        </a>
       </div>
 
       {talkPrompt && (
@@ -153,6 +161,7 @@ export function KidsFamilySection({
         <div className="fs-quiz-switcher" role="tablist" aria-label="Choose a quiz">
           {quizSets.map((q) => {
             const active = q.id === activeQuizSet.id;
+            const completedRec = activeProfile.data.quizHistory[q.id];
             return (
               <button
                 key={q.id}
@@ -162,11 +171,16 @@ export function KidsFamilySection({
                 className={`fs-quiz-tab${active ? ' fs-quiz-tab--active' : ''}`}
                 onClick={() => resetQuiz(q.id)}
               >
-                {q.id === 'live-latest-friday-sermon'
-                  ? `This Week (${latestSermon?.shortDate ?? 'Live'})`
-                  : q.sermonDates === 'Universal Guidance'
-                    ? 'About Friday Sermon'
-                    : 'Spiritual Fortress'}
+                {completedRec && (
+                  <AppIcon name="check" size={12} strokeWidth={2.7} className="fs-quiz-tab-check" />
+                )}
+                <span>
+                  {q.id === 'live-latest-friday-sermon'
+                    ? `This Week (${latestSermon?.shortDate ?? 'Live'})`
+                    : q.sermonDates === 'Universal Guidance'
+                      ? 'About Friday Sermon'
+                      : 'Spiritual Fortress'}
+                </span>
               </button>
             );
           })}
@@ -177,7 +191,11 @@ export function KidsFamilySection({
             <span className="fs-kicker fs-kicker--sage">{activeQuizSet.sermonDates}</span>
             <h3 className="fs-quiz-prompt">MashaAllah — Quiz Complete</h3>
             <p className="fs-quiz-summary-copy">
-              Answered {firstTryCorrect} of {totalQuestions} on the first try.
+              Answered {firstTryCorrect} of {totalQuestions} on the first try
+              {activeQuizHistory && activeQuizHistory.attempts > 1
+                ? ` · Best for ${activeProfile.name}: ${activeQuizHistory.bestScore}/${activeQuizHistory.total}`
+                : ` · Saved to ${activeProfile.name}`}
+              .
             </p>
             <div className="fs-quiz-actions">
               <button type="button" className="btn btn-primary" onClick={() => resetQuiz()}>
@@ -267,82 +285,127 @@ export function KidsFamilySection({
         )}
       </div>
 
-      {/* Live MTA Friday Sermon 4 Kids Episodes */}
+      {/* Collapsible MTA Friday Sermon 4 Kids Episodes (collapsed by default) */}
       <div className="fs-fs4kids-wrap">
-        <div className="fs-fs4kids-head">
-          <h3 className="fs-sub-heading">MTA Friday Sermon 4 Kids</h3>
-          <span className="fs-muted-small">Weekly episodes for younger listeners</span>
-        </div>
+        <button
+          type="button"
+          className={`fs-fs4kids-toggle${fs4kidsOpen ? ' fs-fs4kids-toggle--open' : ''}`}
+          aria-expanded={fs4kidsOpen}
+          aria-controls="fs-fs4kids-panel"
+          onClick={() => setFs4kidsOpen((prev) => !prev)}
+        >
+          <span className="fs-fs4kids-toggle-left">
+            <span className="fs-fs4kids-toggle-icon" aria-hidden="true">
+              <AppIcon name="video" size={18} />
+            </span>
+            <span className="fs-fs4kids-toggle-copy">
+              <span className="fs-fs4kids-toggle-title">MTA Friday Sermon 4 Kids</span>
+              <span className="fs-fs4kids-toggle-sub">
+                {hasMatchedWeekEpisode
+                  ? 'This week’s episode ready to watch'
+                  : 'Weekly video episodes for younger listeners'}
+              </span>
+            </span>
+          </span>
+          <span className="fs-fs4kids-toggle-right">
+            <span className={`fs-mini-badge${hasMatchedWeekEpisode ? ' fs-mini-badge--sage' : ''}`}>
+              <span className="fs-pill-text">
+                {kidsLoading
+                  ? 'Loading…'
+                  : orderedEpisodes.length > 0
+                    ? `${orderedEpisodes.length} episode${orderedEpisodes.length === 1 ? '' : 's'}`
+                    : 'Watch on MTA'}
+              </span>
+            </span>
+            <ChevronIcon direction={fs4kidsOpen ? 'up' : 'down'} size={16} />
+          </span>
+        </button>
 
-        {kidsLoading ? (
-          <div className="fs-archive-status" role="status">
-            <AppIcon name="spinner" size={16} className="sap-spin" />
-            <span>Loading latest episodes from MTA…</span>
-          </div>
-        ) : orderedEpisodes.length === 0 ? (
-          <div className="fs-kids-fallback">
-            <p>Watch kid-friendly weekly Friday Sermon summaries directly on MTA International.</p>
-            <a
-              href={kidsBrandUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn btn-secondary"
-            >
-              <span>Open Friday Sermon 4 Kids</span>
-              <AppIcon name="external-link" size={14} />
-            </a>
-          </div>
-        ) : (
-          <div className="fs-kids-grid">
-            {orderedEpisodes.map((ep) => {
-              const isMatchedWeek = Boolean(targetDate && ep.sermonDate === targetDate);
-              const thumbFailed = Boolean(brokenThumbs[ep.pid]);
-              return (
+        {fs4kidsOpen && (
+          <div id="fs-fs4kids-panel" className="fs-fs4kids-panel">
+            {kidsLoading ? (
+              <div className="fs-archive-status" role="status">
+                <AppIcon name="spinner" size={16} className="sap-spin" />
+                <span>Loading latest episodes from MTA…</span>
+              </div>
+            ) : orderedEpisodes.length === 0 ? (
+              <div className="fs-kids-fallback">
+                <p>Watch kid-friendly weekly Friday Sermon summaries directly on MTA International.</p>
                 <a
-                  key={ep.pid}
-                  href={ep.watchUrl}
+                  href={kidsBrandUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={`fs-kids-card${isMatchedWeek ? ' fs-kids-card--matched' : ''}`}
+                  className="btn btn-secondary"
                 >
-                  <div className="fs-kids-thumb-wrap">
-                    {ep.thumbnailUrl && !thumbFailed ? (
-                      <img
-                        src={ep.thumbnailUrl}
-                        alt=""
-                        className="fs-kids-thumb"
-                        loading="lazy"
-                        decoding="async"
-                        onError={() =>
-                          setBrokenThumbs((prev) => ({ ...prev, [ep.pid]: true }))
-                        }
-                      />
-                    ) : (
-                      <div className="fs-kids-thumb-fallback" aria-hidden="true">
-                        <AppIcon name="video" size={26} />
-                      </div>
-                    )}
-                    <span className={`fs-kids-badge${isMatchedWeek ? ' fs-kids-badge--matched' : ''}`}>
-                      <span className="fs-pill-text">
-                        {isMatchedWeek ? 'This Week’s Episode' : 'FS4KIDS'}
-                      </span>
-                    </span>
-                  </div>
-                  <div className="fs-kids-card-body">
-                    <h4 className="fs-kids-title">
-                      <HonorificText text={ep.title} />
-                    </h4>
-                    <p className="fs-kids-desc">
-                      <HonorificText text={ep.description} />
-                    </p>
-                    <span className="fs-kids-cta">
-                      <span>Watch on MTA</span>
-                      <AppIcon name="external-link" size={13} />
-                    </span>
-                  </div>
+                  <span>Open Friday Sermon 4 Kids</span>
+                  <AppIcon name="external-link" size={14} />
                 </a>
-              );
-            })}
+              </div>
+            ) : (
+              <div className="fs-kids-grid">
+                {orderedEpisodes.map((ep) => {
+                  const isMatchedWeek = Boolean(targetDate && ep.sermonDate === targetDate);
+                  const thumbFailed = Boolean(brokenThumbs[ep.pid]);
+                  return (
+                    <a
+                      key={ep.pid}
+                      href={ep.watchUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={`fs-kids-card${isMatchedWeek ? ' fs-kids-card--matched' : ''}`}
+                    >
+                      <div className="fs-kids-thumb-wrap">
+                        {ep.thumbnailUrl && !thumbFailed ? (
+                          <img
+                            src={ep.thumbnailUrl}
+                            alt=""
+                            className="fs-kids-thumb"
+                            loading="lazy"
+                            decoding="async"
+                            onError={() =>
+                              setBrokenThumbs((prev) => ({ ...prev, [ep.pid]: true }))
+                            }
+                          />
+                        ) : (
+                          <div className="fs-kids-thumb-fallback" aria-hidden="true">
+                            <AppIcon name="video" size={26} />
+                          </div>
+                        )}
+                        <span className={`fs-kids-badge${isMatchedWeek ? ' fs-kids-badge--matched' : ''}`}>
+                          <span className="fs-pill-text">
+                            {isMatchedWeek ? 'This Week’s Episode' : 'FS4KIDS'}
+                          </span>
+                        </span>
+                      </div>
+                      <div className="fs-kids-card-body">
+                        <h4 className="fs-kids-title">
+                          <HonorificText text={ep.title} />
+                        </h4>
+                        <p className="fs-kids-desc">
+                          <HonorificText text={ep.description} />
+                        </p>
+                        <span className="fs-kids-cta">
+                          <span>Watch on MTA</span>
+                          <AppIcon name="external-link" size={13} />
+                        </span>
+                      </div>
+                    </a>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="fs-fs4kids-footer">
+              <a
+                href={kidsBrandUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="fs-text-link"
+              >
+                <span>Browse all FS4KIDS on MTA</span>
+                <AppIcon name="external-link" size={14} />
+              </a>
+            </div>
           </div>
         )}
       </div>

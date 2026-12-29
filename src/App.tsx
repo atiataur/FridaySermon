@@ -17,18 +17,19 @@ import {
   useSermonAudio,
   type SermonAudioLang,
 } from './context/SermonAudioContext';
+import { ProfileProvider, useProfiles } from './context/ProfileContext';
 import { SermonAudioPlayer, StickySermonPlayerBar } from './components/SermonAudioPlayer';
 import { SermonPopoutPlayer } from './components/SermonPopoutPlayer';
 import { MtaBrandMark } from './components/MtaBrandMark';
 import { KidsFamilySection } from './components/KidsFamilySection';
 import { SermonArchiveSection } from './components/SermonArchiveSection';
-import { AppIcon, HonorificText } from './components/ui';
+import { ProfileModal } from './components/ProfileModal';
+import { AppIcon, ChevronIcon, HonorificText } from './components/ui';
 
 type ThemeMode = 'dark' | 'light';
 
 const THEME_STORAGE_KEY = 'fs_theme_v1';
-const BOOKMARKS_STORAGE_KEY = 'fs_sermon_bookmarks_v1';
-const READING_LARGE_KEY = 'fs_reading_large_v1';
+const PROFILE_NUDGE_DISMISSED_KEY = 'fs_profile_nudge_dismissed_v1';
 
 const MTA_LIVE_URL = 'https://www.mta.tv/event/ocCjXDrMo7WZkmL2tdzThkA/live-friday-sermon-khutbah';
 const MTA_KIDS_DEFAULT_URL = 'https://www.mta.tv/brand/715/friday-sermon-4-kids';
@@ -48,33 +49,19 @@ function readTheme(): ThemeMode {
   }
 }
 
-function readBookmarks(): RecentFridaySermonItem[] {
+function readNudgeDismissed(): boolean {
   try {
-    const raw = window.localStorage.getItem(BOOKMARKS_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return [];
-    return parsed
-      .filter(
-        (item): item is RecentFridaySermonItem =>
-          Boolean(item) &&
-          typeof item === 'object' &&
-          typeof (item as RecentFridaySermonItem).sermonDate === 'string' &&
-          /^\d{4}-\d{2}-\d{2}$/.test((item as RecentFridaySermonItem).sermonDate) &&
-          typeof (item as RecentFridaySermonItem).title === 'string'
-      )
-      .slice(0, 100);
-  } catch {
-    return [];
-  }
-}
-
-function readReadingLarge(): boolean {
-  try {
-    return window.localStorage.getItem(READING_LARGE_KEY) === 'true';
+    return window.localStorage.getItem(PROFILE_NUDGE_DISMISSED_KEY) === 'true';
   } catch {
     return false;
   }
+}
+
+function getProfileInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0]!.slice(0, 1).toUpperCase();
+  return `${parts[0]![0] ?? ''}${parts[1]![0] ?? ''}`.toUpperCase();
 }
 
 function getInitialDateFromUrl(): string | null {
@@ -99,13 +86,23 @@ function syncUrlDateParam(dateISO: string | null, isLatest: boolean): void {
 }
 
 function FridaySermonWorkspace() {
+  const {
+    activeProfile,
+    isDefaultGuestOnly,
+    toggleBookmark,
+    setReadingLarge,
+  } = useProfiles();
   const sermonAudio = useSermonAudio();
   const stageRef = useRef<HTMLDivElement | null>(null);
   const fetchSeqRef = useRef<number>(0);
 
   const [theme, setTheme] = useState<ThemeMode>(readTheme);
-  const [bookmarks, setBookmarks] = useState<RecentFridaySermonItem[]>(readBookmarks);
-  const [readingLarge, setReadingLarge] = useState<boolean>(readReadingLarge);
+  const [profileModalOpen, setProfileModalOpen] = useState<boolean>(false);
+  const [profileModalView, setProfileModalView] = useState<'list' | 'create'>('list');
+  const [nudgeDismissed, setNudgeDismissed] = useState<boolean>(readNudgeDismissed);
+
+  const bookmarks = activeProfile.data.bookmarks;
+  const readingLarge = activeProfile.data.readingLarge;
 
   const [latestSermon, setLatestSermon] = useState<LiveFridaySermonData | null>(null);
   const [latestMeta, setLatestMeta] = useState<LiveFridaySermonMeta | null>(null);
@@ -135,26 +132,31 @@ function FridaySermonWorkspace() {
   }, [theme]);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(READING_LARGE_KEY, String(readingLarge));
-    } catch {
-      // Ignore storage errors
-    }
-  }, [readingLarge]);
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(BOOKMARKS_STORAGE_KEY, JSON.stringify(bookmarks));
-    } catch {
-      // Ignore storage errors
-    }
-  }, [bookmarks]);
-
-  useEffect(() => {
     return () => {
       if (shareTimerRef.current !== null) window.clearTimeout(shareTimerRef.current);
     };
   }, []);
+
+  const hasGuestActivity =
+    Object.keys(activeProfile.data.progressByDate).length > 0 ||
+    Object.keys(activeProfile.data.listenHistoryByDate).length > 0 ||
+    activeProfile.data.bookmarks.length > 0 ||
+    Object.keys(activeProfile.data.quizHistory).length > 0;
+  const showProfileNudge = isDefaultGuestOnly && hasGuestActivity && !nudgeDismissed;
+
+  const openProfileModal = (view: 'list' | 'create' = 'list') => {
+    setProfileModalView(view);
+    setProfileModalOpen(true);
+  };
+
+  const dismissProfileNudge = () => {
+    setNudgeDismissed(true);
+    try {
+      window.localStorage.setItem(PROFILE_NUDGE_DISMISSED_KEY, 'true');
+    } catch {
+      // Ignore storage errors
+    }
+  };
 
   const loadSermonByDate = useCallback(
     async (
@@ -295,11 +297,7 @@ function FridaySermonWorkspace() {
   };
 
   const handleToggleBookmark = (item: RecentFridaySermonItem) => {
-    setBookmarks((prev) => {
-      const exists = prev.some((b) => b.sermonDate === item.sermonDate);
-      if (exists) return prev.filter((b) => b.sermonDate !== item.sermonDate);
-      return [item, ...prev].sort((a, b) => (a.sermonDate < b.sermonDate ? 1 : -1));
-    });
+    toggleBookmark(item);
   };
 
   const handleShare = async () => {
@@ -371,6 +369,22 @@ function FridaySermonWorkspace() {
           <div className="fs-header-actions">
             <button
               type="button"
+              className="fs-profile-trigger"
+              aria-label={`Active profile: ${activeProfile.name}. Open profiles`}
+              title={`Profile: ${activeProfile.name}`}
+              onClick={() => openProfileModal('list')}
+            >
+              <span
+                className={`fs-avatar-dot fs-avatar--${activeProfile.color}`}
+                aria-hidden="true"
+              >
+                {getProfileInitials(activeProfile.name)}
+              </span>
+              <span className="fs-profile-trigger-name">{activeProfile.name}</span>
+              <ChevronIcon direction="down" size={13} className="fs-profile-trigger-caret" />
+            </button>
+            <button
+              type="button"
               className="fs-icon-circle-btn"
               aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
               title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
@@ -396,6 +410,33 @@ function FridaySermonWorkspace() {
       <main className="fs-main">
         {/* Main Broadcast Stage */}
         <div id="listen-read" ref={stageRef} className="fs-stage">
+          {showProfileNudge && (
+            <div className="fs-profile-nudge" role="status">
+              <div className="fs-profile-nudge-copy">
+                <AppIcon name="user" size={15} className="fs-profile-nudge-icon" />
+                <span>
+                  Create a profile to keep your resume points, saved sermons &amp; quiz scores separate on this device.
+                </span>
+              </div>
+              <div className="fs-profile-nudge-actions">
+                <button
+                  type="button"
+                  className="btn btn-primary fs-btn-sm"
+                  onClick={() => openProfileModal('create')}
+                >
+                  Create Profile
+                </button>
+                <button
+                  type="button"
+                  className="fs-icon-only-btn"
+                  aria-label="Dismiss profile reminder"
+                  onClick={dismissProfileNudge}
+                >
+                  <AppIcon name="close" size={15} />
+                </button>
+              </div>
+            </div>
+          )}
           {(recentSermons.length > 0 || pendingFriday) && (
             <section className="fs-weeks-block" aria-label="Recent weekly Friday Sermons">
               <div className="fs-weeks-head">
@@ -913,15 +954,22 @@ function FridaySermonWorkspace() {
 
       <StickySermonPlayerBar onOpenSermonView={handleOpenFromDock} />
       <SermonPopoutPlayer />
+      <ProfileModal
+        open={profileModalOpen}
+        initialView={profileModalView}
+        onClose={() => setProfileModalOpen(false)}
+      />
     </div>
   );
 }
 
 export function App() {
   return (
-    <SermonAudioProvider>
-      <FridaySermonWorkspace />
-    </SermonAudioProvider>
+    <ProfileProvider>
+      <SermonAudioProvider>
+        <FridaySermonWorkspace />
+      </SermonAudioProvider>
+    </ProfileProvider>
   );
 }
 
